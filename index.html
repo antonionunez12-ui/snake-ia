@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake IA - Firebase Ranking</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      color: #e9ecef;
+      background: #08101b;
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at top, rgba(38, 166, 255, 0.14), transparent 40%),
+                  radial-gradient(circle at bottom right, rgba(34, 197, 94, 0.12), transparent 35%),
+                  linear-gradient(180deg, #040b11 0%, #09141d 48%, #07121a 100%);
+    }
+
+    .app-shell {
+      width: min(100%, 1180px);
+      display: grid;
+      gap: 24px;
+      grid-template-columns: 1.35fr 0.8fr;
+      align-items: start;
+    }
+
+    .card {
+      background: rgba(9, 18, 27, 0.84);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 28px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.25);
+      padding: 28px;
+      backdrop-filter: blur(18px);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: grid;
+      gap: 8px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.75rem, 2.3vw, 2.45rem);
+      letter-spacing: -0.04em;
+    }
+
+    .brand p {
+      margin: 0;
+      max-width: 38rem;
+      color: #9db7c4;
+    }
+
+    .btn-google,
+    .btn-start,
+    .btn-logout {
+      border: none;
+      border-radius: 999px;
+      padding: 14px 22px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
+    }
+
+    .btn-google {
+      background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
+      color: white;
+      box-shadow: 0 18px 40px rgba(66, 133, 244, 0.24);
+    }
+
+    .btn-start,
+    .btn-logout {
+      background: rgba(255,255,255,0.06);
+      color: #e9ecef;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .btn-google:hover,
+    .btn-start:hover,
+    .btn-logout:hover {
+      transform: translateY(-1px);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .auth-error {
+      color: #ff6b6b;
+      background: rgba(255, 107, 107, 0.1);
+      border: 1px solid rgba(255, 107, 107, 0.18);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-top: 14px;
+      font-size: 0.95rem;
+    }
+
+    .status-panel {
+      display: grid;
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .user-card {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 14px;
+      padding: 16px;
+      border-radius: 22px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .user-avatar {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: #15212c;
+    }
+
+    .user-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .user-info {
+      display: grid;
+      gap: 4px;
+    }
+
+    .user-info strong {
+      font-size: 1rem;
+    }
+
+    .user-info span {
+      color: #9db7c4;
+      font-size: 0.94rem;
+    }
+
+    .game-panel {
+      display: grid;
+      gap: 18px;
+    }
+
+    .game-stats {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-box {
+      flex: 1;
+      min-width: 180px;
+      padding: 16px 20px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .stat-box strong {
+      display: block;
+      font-size: 1.5rem;
+      margin-bottom: 6px;
+    }
+
+    .stat-box span {
+      color: #9db7c4;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      border-radius: 28px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(180deg, rgba(7, 12, 19, 0.92), rgba(4, 9, 16, 0.96));
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 700px;
+      height: auto;
+      background: #05111c;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(4, 9, 16, 0.82);
+      color: #e9ecef;
+      text-align: center;
+      padding: 24px;
+      gap: 16px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      margin: 0;
+      font-size: clamp(1.5rem, 2vw, 2rem);
+    }
+
+    .overlay p {
+      margin: 0;
+      color: #9db7c4;
+      max-width: 36rem;
+    }
+
+    .overlay .hint {
+      padding: 12px 18px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.04);
+      color: #9db7c4;
+      font-size: 0.96rem;
+    }
+
+    .ranking-card {
+      display: grid;
+      gap: 18px;
+    }
+
+    .ranking-card h2 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+
+    .ranking-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .ranking-item {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .ranking-item strong {
+      font-size: 0.99rem;
+    }
+
+    .ranking-item small {
+      color: #9db7c4;
+      font-size: 0.88rem;
+    }
+
+    .ranking-score {
+      font-weight: 700;
+      color: #60ed9b;
+      min-width: 70px;
+      text-align: right;
+    }
+
+    .credits {
+      color: #6f8190;
+      font-size: 0.92rem;
+      text-align: center;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .header,
+      .game-stats {
+        flex-direction: column;
+      }
+
+      .canvas-wrapper {
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <section class="card">
+      <div class="header">
+        <div class="brand">
+          <h1>Snake IA</h1>
+          <p>Inicia sesión con Google para desbloquear el juego, competir y guardar tu mejor puntuación en tiempo real.</p>
+        </div>
+        <div>
+          <button id="loginBtn" class="btn-google">Iniciar sesión con Google</button>
+          <button id="logoutBtn" class="btn-logout hidden">Cerrar sesión</button>
+          <div id="authError" class="auth-error hidden"></div>
+        </div>
+      </div>
+
+      <div class="status-panel">
+        <div id="userPanel" class="user-card hidden">
+          <div class="user-avatar"><img id="userPhoto" src="" alt="Foto de usuario"></div>
+          <div class="user-info">
+            <strong id="userName">Usuario</strong>
+            <span id="userEmail">example@mail.com</span>
+          </div>
+        </div>
+        <div class="game-stats">
+          <div class="stat-box">
+            <strong id="scoreValue">0</strong>
+            <span>Puntuación</span>
+          </div>
+          <div class="stat-box">
+            <strong id="bestValue">-</strong>
+            <span>Mejor puntuación</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-panel">
+        <div class="canvas-wrapper">
+          <canvas id="snakeCanvas" width="600" height="600"></canvas>
+          <div id="gameOverlay" class="overlay">
+            <h2>Bienvenido a Snake IA</h2>
+            <p>Debes iniciar sesión con Google para jugar. Una vez autenticado, controla la serpiente con las flechas y gana puntos comiendo manzanas.</p>
+            <div class="hint">Pulsa el botón de inicio de sesión para desbloquear el juego.</div>
+          </div>
+        </div>
+        <div class="stat-box" style="text-align:center;">
+          <strong id="statusText">Juego bloqueado</strong>
+          <span id="roundText">Inicia sesión para empezar</span>
+          <div style="margin-top:16px;">
+            <button id="startBtn" class="btn-start hidden">Iniciar partida</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="card ranking-card">
+      <h2>Ranking Top 5</h2>
+      <div id="rankingList" class="ranking-list">
+        <div class="ranking-item"><strong>Cargando...</strong></div>
+      </div>
+      <p class="credits">Las puntuaciones se actualizan automáticamente cuando finaliza una partida.</p>
+    </aside>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDoc,
+      setDoc,
+      query,
+      orderBy,
+      limit,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCz6blq5zsFoLEI7fPwPl54KiUfhG8GVpM",
+      authDomain: "snake-ia-53898.firebaseapp.com",
+      projectId: "snake-ia-53898",
+      storageBucket: "snake-ia-53898.firebasestorage.app",
+      messagingSenderId: "835597998283",
+      appId: "1:835597998283:web:d05f835008871fdcdae34e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+    const db = getFirestore(app);
+
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const userPanel = document.getElementById('userPanel');
+    const userPhoto = document.getElementById('userPhoto');
+    const userName = document.getElementById('userName');
+    const userEmail = document.getElementById('userEmail');
+    const scoreValue = document.getElementById('scoreValue');
+    const bestValue = document.getElementById('bestValue');
+    const statusText = document.getElementById('statusText');
+    const roundText = document.getElementById('roundText');
+    const gameOverlay = document.getElementById('gameOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const rankingList = document.getElementById('rankingList');
+    const authError = document.getElementById('authError');
+
+    let currentUser = null;
+    let bestScore = 0;
+    let gameActive = false;
+    let gameState = null;
+    let updateTimer = null;
+    let popupInProgress = false;
+
+    const canvas = document.getElementById('snakeCanvas');
+    const ctx = canvas.getContext('2d');
+    const gridSize = 20;
+    const tileCount = canvas.width / gridSize;
+
+    const stateTemplate = () => ({
+      snake: [{ x: 10, y: 10 }],
+      velocity: { x: 0, y: 0 },
+      apple: { x: 15, y: 7 },
+      score: 0,
+      alive: true
+    });
+
+    function resetGame() {
+      gameState = stateTemplate();
+      gameActive = true;
+      scoreValue.textContent = '0';
+      statusText.textContent = 'Partida en curso';
+      roundText.textContent = 'Usa las flechas para mover la serpiente.';
+      hideOverlay();
+      if (updateTimer) clearInterval(updateTimer);
+      updateTimer = setInterval(gameLoop, 100);
+    }
+
+    function lockGame(message) {
+      gameActive = false;
+      statusText.textContent = 'Juego bloqueado';
+      roundText.textContent = message;
+      showOverlay('Debes iniciar sesión con Google para jugar.', 'Pulsa el botón de inicio de sesión para desbloquear el juego.');
+      if (updateTimer) clearInterval(updateTimer);
+    }
+
+    function showOverlay(title, subtitle) {
+      gameOverlay.classList.remove('hidden');
+      gameOverlay.querySelector('h2').textContent = title;
+      gameOverlay.querySelector('p').textContent = subtitle;
+    }
+
+    function hideOverlay() {
+      gameOverlay.classList.add('hidden');
+    }
+
+    function drawGame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#07131d';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#ef476f';
+      ctx.fillRect(gameState.apple.x * gridSize, gameState.apple.y * gridSize, gridSize, gridSize);
+
+      ctx.fillStyle = '#38bdf8';
+      gameState.snake.forEach((segment, index) => {
+        ctx.fillStyle = index === 0 ? '#8dd2ff' : '#59c2ff';
+        ctx.fillRect(segment.x * gridSize + 1, segment.y * gridSize + 1, gridSize - 2, gridSize - 2);
+      });
+    }
+
+    function moveSnake() {
+      const head = { x: gameState.snake[0].x + gameState.velocity.x, y: gameState.snake[0].y + gameState.velocity.y };
+      gameState.snake.unshift(head);
+
+      if (head.x === gameState.apple.x && head.y === gameState.apple.y) {
+        gameState.score += 10;
+        scoreValue.textContent = gameState.score;
+        placeApple();
+      } else {
+        gameState.snake.pop();
+      }
+    }
+
+    function placeApple() {
+      const used = new Set(gameState.snake.map(seg => `${seg.x},${seg.y}`));
+      let newApple;
+      do {
+        newApple = {
+          x: Math.floor(Math.random() * tileCount),
+          y: Math.floor(Math.random() * tileCount)
+        };
+      } while (used.has(`${newApple.x},${newApple.y}`));
+      gameState.apple = newApple;
+    }
+
+    function detectCollision() {
+      const head = gameState.snake[0];
+      if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) return true;
+      return gameState.snake.slice(1).some(segment => segment.x === head.x && segment.y === head.y);
+    }
+
+    async function handleGameOver() {
+      gameActive = false;
+      if (updateTimer) clearInterval(updateTimer);
+      statusText.textContent = 'Game Over';
+      roundText.textContent = 'La partida terminó. Tu puntuación se subirá si es mejor.';
+      showOverlay('Game Over', `Tu puntuación final es ${gameState.score}.`);
+      if (currentUser) {
+        await saveScore(currentUser, gameState.score);
+      }
+    }
+
+    async function saveScore(user, score) {
+      try {
+        const userDoc = doc(db, 'ranking', user.uid);
+        const previous = await getDoc(userDoc);
+        const data = {
+          nombre: user.displayName || user.email || 'Jugador',
+          puntuacion: score,
+          fecha: serverTimestamp()
+        };
+
+        if (previous.exists()) {
+          const previousScore = previous.data().puntuacion || 0;
+          if (score > previousScore) {
+            await setDoc(userDoc, data, { merge: true });
+            bestScore = score;
+            bestValue.textContent = bestScore;
+          }
+        } else {
+          await setDoc(userDoc, data);
+          bestScore = score;
+          bestValue.textContent = bestScore;
+        }
+      } catch (error) {
+        console.error('Error guardando puntuación:', error);
+      }
+    }
+
+    async function loadBestScore(user) {
+      try {
+        const userDoc = doc(db, 'ranking', user.uid);
+        const snapshot = await getDoc(userDoc);
+        if (snapshot.exists()) {
+          bestScore = snapshot.data().puntuacion || 0;
+          bestValue.textContent = bestScore;
+        } else {
+          bestScore = 0;
+          bestValue.textContent = '0';
+        }
+      } catch (error) {
+        console.error('Error cargando mejor puntuación:', error);
+      }
+    }
+
+    function updateRankingList(items) {
+      rankingList.innerHTML = '';
+      if (!items.length) {
+        rankingList.innerHTML = '<div class="ranking-item"><strong>No hay puntuaciones aún.</strong></div>';
+        return;
+      }
+      items.forEach((docSnapshot, index) => {
+        const data = docSnapshot.data();
+        const item = document.createElement('div');
+        item.className = 'ranking-item';
+        item.innerHTML = `
+          <div>
+            <strong>${index + 1}. ${data.nombre || 'Jugador'}</strong>
+            <small>${new Date(data.fecha?.toMillis ? data.fecha.toMillis() : Date.now()).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</small>
+          </div>
+          <div class="ranking-score">${data.puntuacion ?? 0}</div>
+        `;
+        rankingList.appendChild(item);
+      });
+    }
+
+    function initRankingListener() {
+      const rankingQuery = query(collection(db, 'ranking'), orderBy('puntuacion', 'desc'), limit(5));
+      onSnapshot(rankingQuery, snapshot => {
+        updateRankingList(snapshot.docs);
+      }, error => {
+        console.error('Error en ranking:', error);
+      });
+    }
+
+    function gameLoop() {
+      if (!gameActive || !gameState.alive) return;
+      if (gameState.velocity.x === 0 && gameState.velocity.y === 0) {
+        drawGame();
+        return;
+      }
+      moveSnake();
+      if (detectCollision()) {
+        gameState.alive = false;
+        handleGameOver();
+        return;
+      }
+      drawGame();
+    }
+
+    window.addEventListener('keydown', event => {
+      if (!currentUser || !gameActive) return;
+      const { key } = event;
+      const { x, y } = gameState.velocity;
+      if (key === 'ArrowUp' && y !== 1) gameState.velocity = { x: 0, y: -1 };
+      if (key === 'ArrowDown' && y !== -1) gameState.velocity = { x: 0, y: 1 };
+      if (key === 'ArrowLeft' && x !== 1) gameState.velocity = { x: -1, y: 0 };
+      if (key === 'ArrowRight' && x !== -1) gameState.velocity = { x: 1, y: 0 };
+    });
+
+    loginBtn.addEventListener('click', async event => {
+      event.preventDefault();
+      if (popupInProgress) return;
+      popupInProgress = true;
+      authError.classList.add('hidden');
+      authError.textContent = '';
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (error) {
+        console.error('Error al iniciar sesión:', error);
+        let message = 'Error al iniciar sesión. Revisa si la ventana emergente fue bloqueada o cerrada.';
+        if (error?.code === 'auth/cancelled-popup-request') {
+          message = 'El proceso de inicio de sesión fue cancelado. Vuelve a intentarlo y permite ventanas emergentes en el navegador.';
+        } else if (error?.code === 'auth/popup-blocked') {
+          message = 'La ventana emergente fue bloqueada. Permite popups para continuar con Google Sign-In.';
+        } else if (error?.code === 'auth/popup-closed-by-user') {
+          message = 'Cerraste la ventana de inicio de sesión antes de completar el proceso.';
+        }
+        authError.textContent = message;
+        authError.classList.remove('hidden');
+      } finally {
+        popupInProgress = false;
+      }
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+      try {
+        await signOut(auth);
+      } catch (error) {
+        console.error('Error al cerrar sesión:', error);
+      }
+    });
+
+    startBtn.addEventListener('click', () => {
+      if (!currentUser) return;
+      resetGame();
+    });
+
+    onAuthStateChanged(auth, async user => {
+      currentUser = user;
+      if (user) {
+        loginBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        userPanel.classList.remove('hidden');
+        userPhoto.src = user.photoURL || 'https://www.gravatar.com/avatar/?d=mp&f=y';
+        userName.textContent = user.displayName || 'Usuario de Google';
+        userEmail.textContent = user.email || '';
+        startBtn.classList.remove('hidden');
+        roundText.textContent = 'Presiona iniciar partida para jugar.';
+        statusText.textContent = 'Listo para jugar';
+        hideOverlay();
+        await loadBestScore(user);
+      } else {
+        loginBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        userPanel.classList.add('hidden');
+        startBtn.classList.add('hidden');
+        scoreValue.textContent = '0';
+        bestValue.textContent = '-';
+        lockGame('Inicia sesión para desbloquear el juego.');
+      }
+    });
+
+    initRankingListener();
+    lockGame('Inicia sesión para desbloquear el juego.');
+  </script>
+</body>
+</html>
